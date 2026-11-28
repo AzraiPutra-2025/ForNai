@@ -67,29 +67,37 @@
 
   /* ---------- Ambient floating petals (background decoration) ---------- */
   #petals{
-    position:fixed; inset:0;
+    position:fixed; top:0; left:0; right:0; bottom:0;
+    width:100%; height:100%;
     pointer-events:none;
     overflow:hidden;
     z-index:0;
   }
   .petal-float{
     position:absolute;
-    bottom:-40px;
-    font-size: 22px;
-    opacity:.55;
+    bottom:-60px;
+    opacity:0;
+    -webkit-animation: floatUp linear infinite;
     animation: floatUp linear infinite;
   }
+  .petal-float svg{ width:100%; height:100%; display:block; }
   .petal-number{
     font-family:'Fredoka', sans-serif;
     font-weight:700;
     color: var(--gold);
-    opacity:.5;
+    line-height:1;
+  }
+  @-webkit-keyframes floatUp{
+    0%{ -webkit-transform: translateY(0) rotate(0deg); opacity:0; }
+    12%{ opacity:.45; }
+    88%{ opacity:.35; }
+    100%{ -webkit-transform: translateY(-115vh) rotate(200deg); opacity:0; }
   }
   @keyframes floatUp{
     0%{ transform: translateY(0) rotate(0deg); opacity:0; }
-    10%{ opacity:.55; }
-    90%{ opacity:.4; }
-    100%{ transform: translateY(-110vh) rotate(240deg); opacity:0; }
+    12%{ opacity:.45; }
+    88%{ opacity:.35; }
+    100%{ transform: translateY(-115vh) rotate(200deg); opacity:0; }
   }
 
   .app{
@@ -123,6 +131,7 @@
   .card{
     position:relative;
     background: rgba(255,255,255,0.75);
+    -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
     border-radius: 26px;
     padding: 34px 26px;
@@ -274,6 +283,21 @@
 
   .greet-stage{ animation: fadein .5s ease; }
 
+  .skip-link{
+    display:inline-block;
+    margin-top:16px;
+    padding:6px 14px;
+    font-size:12px;
+    font-weight:700;
+    color:#d6567f;
+    background:#fff;
+    border:1.5px solid #ffb3c9;
+    border-radius:999px;
+    text-decoration:none;
+    font-family:'Quicksand', sans-serif;
+  }
+  .skip-link:hover{ background:#ffe3ec; }
+
   /* pop-the-flowers field (stage A) */
   .balloon-field{
     position:relative;
@@ -284,19 +308,28 @@
   }
   .balloon{
     position:absolute;
-    font-size: 32px;
+    width:54px; height:54px;
     cursor:pointer;
-    animation: balloonSway 2.4s ease-in-out infinite;
-    transition: transform .3s cubic-bezier(.34,1.56,.64,1), opacity .3s ease;
-    user-select:none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select:none; user-select:none;
+    -webkit-transition: -webkit-transform .3s ease, opacity .3s ease;
+    transition: transform .3s ease, opacity .3s ease;
   }
+  .balloon svg{
+    width:54px; height:54px; display:block;
+    -webkit-animation: balloonSway 2.4s ease-in-out infinite;
+    animation: balloonSway 2.4s ease-in-out infinite;
+    pointer-events:none;
+  }
+  @-webkit-keyframes balloonSway{ 0%,100%{ -webkit-transform: rotate(-8deg);} 50%{ -webkit-transform: rotate(8deg);} }
   @keyframes balloonSway{
     0%,100%{ transform: rotate(-8deg); }
     50%{ transform: rotate(8deg); }
   }
   .balloon.popped{
-    transform: scale(1.6) !important;
-    opacity:0 !important;
+    -webkit-transform: scale(1.6);
+    transform: scale(1.6);
+    opacity:0;
     pointer-events:none;
   }
 
@@ -789,6 +822,7 @@
         <p style="color:var(--cocoa); margin-bottom:10px;">tap me, then pop all the flowers~</p>
         <div class="balloon-field" id="balloon-field"></div>
         <div id="balloon-progress" style="font-weight:700; color:var(--matcha); margin-top:10px;">0 / 6 popped 🌸</div>
+        <a href="#" class="skip-link" onclick="startMusic(); switchGreetStage('67'); return false;">skip this ›</a>
       </div>
 
       <!-- STAGE B: find the 67 -->
@@ -797,6 +831,7 @@
         <p style="color:var(--cocoa); margin-bottom:16px;">find your favourite number hiding in here 👀</p>
         <div class="number-grid" id="number-grid"></div>
         <div id="number-msg" style="min-height:20px; font-weight:700; color:var(--rose); margin-top:12px;"></div>
+        <a href="#" class="skip-link" onclick="switchGreetStage('cookie'); return false;">skip this ›</a>
       </div>
 
       <!-- STAGE C: swipe to cut the cookie -->
@@ -818,6 +853,7 @@
           </div>
         </div>
         <div id="cookie-hint" style="font-size:12px; color:#c9a8ab; margin-top:14px;">👆 swipe left or right across it</div>
+        <a href="#" class="skip-link" onclick="startMusic(); goTo('intro'); return false;">skip this ›</a>
       </div>
 
     </div>
@@ -845,6 +881,7 @@
       <div class="sudoku-board" id="sudoku-board"></div>
       <div class="numpad" id="numpad"></div>
       <button class="btn" onclick="checkSudoku()">check my answers</button>
+      <a href="#" class="skip-link" onclick="goTo('lock'); return false;">skip sudoku ›</a>
     </div>
   </section>
 
@@ -876,7 +913,7 @@
    ========================================================================= */
 
 const CODE = "273072";
-const SUDOKU_CLUES = 36;
+const SUDOKU_CLUES = 48;
 const FORMSPREE_URL = "https://formspree.io/f/mbgrdvjj";
 
 const BUILDUP_LINES = [
@@ -932,18 +969,33 @@ const PHOTOS = [
    ========================================================================= */
 (function initPetals(){
   const wrap = document.getElementById('petals');
-  const emojis = ['🌸','🌷','🌺','🌸','🌷','🍪','🌺','67','🌸','🍪','67','🌷','✨','🌼','🌸','🌷','💛','🌺','✨','67','🍪','🌸',
-                   '🌻','💫','🌸','🌷','67','🌺','✨','🍪','🌼','💛','🌸','🌷','🌺','✨','67','🌻','💫','🌸'];
-  for(let i=0;i<emojis.length;i++){
-    const span = document.createElement('span');
-    span.className = 'petal-float';
-    if(emojis[i] === '67'){ span.classList.add('petal-number'); }
-    span.textContent = emojis[i];
-    span.style.left = (Math.random()*100) + 'vw';
-    span.style.animationDuration = (12 + Math.random()*12) + 's';
-    span.style.animationDelay = (Math.random()*16) + 's';
-    span.style.fontSize = (14 + Math.random()*16) + 'px';
-    wrap.appendChild(span);
+  const cols = ['#ff9bb8','#ffc36b','#ffa0c0','#d2a6ff','#ffe27a'];
+  function flower(c){
+    let p='';
+    for(let r=0;r<360;r+=72){ p+='<ellipse cx="30" cy="17" rx="8" ry="13" fill="'+c+'" transform="rotate('+r+' 30 30)"/>'; }
+    return '<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">'+p+'<circle cx="30" cy="30" r="7" fill="#fff3a8"/></svg>';
+  }
+  // 14 items only: mostly flowers, a few 67s, to keep it clean
+  const kinds = ['f','f','f','f','f','f','f','f','n','n','n','f','f','n'];
+  for(let i=0;i<kinds.length;i++){
+    const el = document.createElement('div');
+    el.className = 'petal-float';
+    const size = 20 + Math.random()*14;
+    if(kinds[i]==='n'){
+      el.classList.add('petal-number');
+      el.textContent = '67';
+      el.style.fontSize = (size*0.8)+'px';
+    } else {
+      el.innerHTML = flower(cols[i % cols.length]);
+      el.style.width = size+'px'; el.style.height = size+'px';
+    }
+    el.style.left = (4 + Math.random()*90) + '%';
+    const dur = 16 + Math.random()*10;
+    el.style.animationDuration = dur + 's';
+    el.style.webkitAnimationDuration = dur + 's';
+    const del = '-' + (Math.random()*dur) + 's';   // negative delay: already floating on load
+    el.style.animationDelay = del; el.style.webkitAnimationDelay = del;
+    wrap.appendChild(el);
   }
 })();
 
@@ -968,21 +1020,30 @@ document.querySelectorAll('.flower-wrap').forEach(el => el.innerHTML = FLOWER_SV
    ========================================================================= */
 const TOTAL_BALLOONS = 6;
 let poppedBalloons = 0;
-const FLOWER_EMOJIS = ['🌸','🌷','🌺','🌼','🌻','🌹'];
+const FLOWER_COLORS = ['#ff7aa2','#ffb347','#ff5d8f','#c58bff','#ffd23f','#ff8a65'];
+function flowerSVG(c){
+  let p='';
+  for(let r=0;r<360;r+=60){
+    p+='<ellipse cx="30" cy="17" rx="8" ry="13" fill="'+c+'" transform="rotate('+r+' 30 30)"/>';
+  }
+  return '<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">'+p+
+    '<circle cx="30" cy="30" r="8" fill="#fff3a8" stroke="#f5c542" stroke-width="2"/></svg>';
+}
 
 function initGreetScreen(){
   const wrap = document.getElementById('balloon-field');
+  wrap.innerHTML = '';
   const spots = [
     {top:'2%', left:'6%'}, {top:'0%', left:'58%'}, {top:'38%', left:'0%'},
-    {top:'42%', left:'70%'}, {top:'75%', left:'22%'}, {top:'70%', left:'55%'}
+    {top:'42%', left:'66%'}, {top:'70%', left:'22%'}, {top:'68%', left:'55%'}
   ];
   for(let i=0; i<TOTAL_BALLOONS; i++){
     const b = document.createElement('div');
     b.className = 'balloon';
-    b.textContent = FLOWER_EMOJIS[i % FLOWER_EMOJIS.length];
+    b.innerHTML = flowerSVG(FLOWER_COLORS[i % FLOWER_COLORS.length]);
     b.style.top = spots[i].top;
     b.style.left = spots[i].left;
-    b.style.animationDelay = (Math.random() * 1.2) + 's';
+    b.firstChild.style.animationDelay = (Math.random() * 1.2) + 's';
     b.addEventListener('click', () => popBalloon(b));
     wrap.appendChild(b);
   }
