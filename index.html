@@ -229,6 +229,7 @@
 
   /* ---------- Cute greeting screen ---------- */
   .greet-card{ padding: 34px 26px 30px; }
+  @media (max-width:430px){ .card{ padding-left:16px; padding-right:16px; } .greet-card{ padding-left:20px; padding-right:20px; } }
   .greet-mascot{
     font-size: 58px;
     display:inline-block;
@@ -484,7 +485,8 @@
   .sudoku-board{
     display:grid;
     grid-template-columns: repeat(9, 1fr);
-    width: min(88vw, 360px);
+    width: 100%;
+    max-width: 340px;
     aspect-ratio: 1/1;
     background: var(--ink);
     gap:2px;
@@ -1048,41 +1050,30 @@ function popSound(step){
 }
 function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms || 15); }catch(e){} }
 
-/* flowers drift around the field slowly, so popping them is a gentle chase */
+/* flowers sit in a tidy 3 x 2 grid and float gently in place (never overlap) */
 const drifters = [];
 function initGreetScreen(){
   const wrap = document.getElementById('balloon-field');
   wrap.innerHTML = '';
   drifters.length = 0;
-  const W = 320, H = 200, S = 54;
+  const S = 54;
   for(let i=0; i<TOTAL_BALLOONS; i++){
     const b = document.createElement('div');
     b.className = 'balloon';
     b.innerHTML = flowerSVG(FLOWER_COLORS[i % FLOWER_COLORS.length]);
     b.firstChild.style.animationDelay = (Math.random() * 1.2) + 's';
-    const d = {
-      el:b,
-      x: Math.random()*(W-S), y: Math.random()*(H-S),
-      vx: (Math.random()<.5?-1:1) * (18 + Math.random()*22),
-      vy: (Math.random()<.5?-1:1) * (14 + Math.random()*18)
-    };
-    b.style.left = d.x+'px'; b.style.top = d.y+'px';
     b.addEventListener('click', () => popBalloon(b));
     wrap.appendChild(b);
-    drifters.push(d);
+    drifters.push({el:b, col:i%3, row:Math.floor(i/3), ph:Math.random()*6.28, sp:.6+Math.random()*.5});
   }
-  let last = 0;
   function tick(t){
-    const dt = last ? Math.min((t-last)/1000, .05) : 0; last = t;
-    const w = Math.min(wrap.clientWidth || W, W), h = wrap.clientHeight || H;
+    const w = wrap.clientWidth || 300, h = wrap.clientHeight || 200;
+    const cw = w/3, ch = h/2;
     drifters.forEach(d => {
       if(d.el.classList.contains('popped')) return;
-      d.x += d.vx*dt; d.y += d.vy*dt;
-      if(d.x < 0){ d.x = 0; d.vx = Math.abs(d.vx); }
-      if(d.x > w-S){ d.x = w-S; d.vx = -Math.abs(d.vx); }
-      if(d.y < 0){ d.y = 0; d.vy = Math.abs(d.vy); }
-      if(d.y > h-S){ d.y = h-S; d.vy = -Math.abs(d.vy); }
-      d.el.style.left = d.x+'px'; d.el.style.top = d.y+'px';
+      const x = d.col*cw + (cw-S)/2 + Math.sin(t/1000*d.sp + d.ph)*10;
+      const y = d.row*ch + (ch-S)/2 + Math.cos(t/1000*d.sp*1.3 + d.ph)*10;
+      d.el.style.left = x+'px'; d.el.style.top = y+'px';
     });
     if(poppedBalloons < TOTAL_BALLOONS) requestAnimationFrame(tick);
   }
@@ -1305,27 +1296,46 @@ initCookieSwipe();
 let musicStarted = false;
 let currentTrack = 0;
 
+let musicFails = 0;
 function playTrack(index){
   const audio = document.getElementById('bg-audio');
+  const btn = document.getElementById('music-toggle');
   audio.src = MUSIC_FILES[index];
-  audio.volume = 0.12;
-  audio.play().catch(() => { /* if blocked, the toggle button lets her start it manually */ });
+  audio.volume = 0.12;                       // iPhones ignore this and follow the phone volume
+  audio.setAttribute('playsinline','');
+  const pr = audio.play();
+  if(pr && pr.then){
+    pr.then(() => { btn.textContent = '🔊'; })
+      .catch(() => { btn.textContent = '🔇'; });   // blocked: tapping the button starts it
+  }
 }
 
 function startMusic(){
   if(MUSIC_FILES.length === 0 || musicStarted) return;
   musicStarted = true;
   const audio = document.getElementById('bg-audio');
+  const btn = document.getElementById('music-toggle');
 
   // when one song ends, move to the next; after the last one, loop back to the first
   audio.addEventListener('ended', () => {
     currentTrack = (currentTrack + 1) % MUSIC_FILES.length;
     playTrack(currentTrack);
   });
+  // if a file is missing or cannot play, skip to the next; if all fail show a warning
+  audio.addEventListener('error', () => {
+    musicFails++;
+    if(musicFails >= MUSIC_FILES.length){ btn.textContent = '⚠️'; return; }
+    currentTrack = (currentTrack + 1) % MUSIC_FILES.length;
+    playTrack(currentTrack);
+  });
 
   playTrack(currentTrack);
-  document.getElementById('music-toggle').style.display = 'block';
+  btn.style.display = 'block';
 }
+
+// safety net: the very first touch anywhere starts the music (phones only allow sound after a tap)
+document.addEventListener('touchend', function once(){ startMusic(); document.removeEventListener('touchend', once); }, {passive:true});
+document.addEventListener('click', function once2(){ startMusic(); document.removeEventListener('click', once2); });
 
 function toggleMusic(){
   const audio = document.getElementById('bg-audio');
